@@ -1,0 +1,71 @@
+# GitHub Actions 云端编译配置（macOS runner，无需本地 Mac）。
+# 产物：未签名的真机 IPA（EchoBeauty-unsigned.ipa）。
+# 后续：在 Windows 上用 Sideloadly + 免费 Apple ID 签名并安装到 iPhone。
+# 用法：
+#   1. 在自己 GitHub 账号新建一个【公开】仓库（公开仓库的 macOS runner 免费且不限量）。
+#   2. 把 CameraService.swift、BeautyProcessor.swift、Podfile 放到仓库根目录；
+#      把本文件放到 .github/workflows/build.yml。
+#   3. 仓库 Settings -> Actions -> General 允许 Actions；推送后点 Actions 标签手动运行。
+#   4. 运行结束后在 Artifacts 下载 EchoBeauty-unsigned，解压得到 EchoBeauty-unsigned.ipa。
+# 注意：IPA 未签名，iOS 会拒绝直接安装，必须用 Sideloadly 等工具用你的 Apple ID 签名。
+
+name: Build Echo Beauty IPA
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: Checkout 改造文件
+        uses: actions/checkout@v4
+
+      - name: 克隆提词器上游源码
+        run: git clone --depth 1 https://github.com/BryceYuuu/echo-teleprompter.git ios-src
+
+      - name: 应用融合改造
+        run: |
+          TARGET=ios-src/ios/EchoTeleprompter/Services/CameraService.swift
+          cp CameraService.swift "$TARGET"
+          {
+            echo ""
+            echo "// MARK: - BeautyProcessor（由 BeautyProcessor.swift 合并，避免未注册文件导致链接失败）"
+            grep -v '^import ' BeautyProcessor.swift
+          } >> "$TARGET"
+          cp Podfile ios-src/ios/Podfile
+
+      - name: 安装 CocoaPods 依赖
+        working-directory: ios-src/ios
+        run: |
+          gem install cocoapods --no-document
+          pod install --repo-update
+
+      - name: 编译真机版 App（iphoneos SDK，跳过签名）
+        working-directory: ios-src/ios
+        run: |
+          xcodebuild \
+            -workspace EchoTeleprompter.xcworkspace \
+            -scheme EchoTeleprompter \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/derived \
+            PRODUCT_BUNDLE_IDENTIFIER=com.echo.beauty.fused \
+            CODE_SIGNING_ALLOWED=NO \
+            clean build
+
+      - name: 打包为未签名 IPA
+        run: |
+          mkdir -p output/Payload
+          cp -R ios-src/ios/build/derived/Build/Products/Release-iphoneos/EchoTeleprompter.app output/Payload/
+          cd output
+          zip -qry EchoBeauty-unsigned.ipa Payload
+          rm -rf Payload
+
+      - name: 上传产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: EchoBeauty-unsigned
+          path: output/EchoBeauty-unsigned.ipa
+          if-no-files-found: error
