@@ -34,6 +34,7 @@ jobs:
             grep -v '^import ' BeautyProcessor.swift
           } >> "$TARGET"
           cp Podfile ios-src/ios/Podfile
+          cp SpeechEngine.swift ios-src/ios/EchoTeleprompter/Services/SpeechEngine.swift
 
       - name: 安装 CocoaPods 依赖
         working-directory: ios-src/ios
