@@ -79,6 +79,7 @@ final class CameraService: NSObject, ObservableObject {
     private var pixelAdaptor: AVAssetWriterInputPixelBufferAdaptor?
     private var writerSessionStartTime: CMTime?
     private var recordingStartDate: Date?
+    private var recordingURL: URL?
     private var writingSessionActive = false
 
     private var currentVideoInput: AVCaptureDeviceInput?
@@ -362,7 +363,7 @@ final class CameraService: NSObject, ObservableObject {
         }
 
         do {
-            try await withCheckedThrowingContinuation { continuation in
+            try await withCheckedThrowingContinuation<Void> { continuation in
                 PHPhotoLibrary.shared().performChanges {
                     PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: clip.url)
                 } completionHandler: { success, error in
@@ -421,7 +422,7 @@ final class CameraService: NSObject, ObservableObject {
     }
 
     private func configureCaptureSession() async throws {
-        try await withCheckedThrowingContinuation { continuation in
+        try await withCheckedThrowingContinuation<Void> { continuation in
             sessionQueue.async { [weak self] in
                 guard let self else {
                     continuation.resume(throwing: CameraError.configurationFailed)
