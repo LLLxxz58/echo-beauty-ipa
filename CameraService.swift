@@ -363,7 +363,7 @@ final class CameraService: NSObject, ObservableObject {
         }
 
         do {
-            try await withCheckedThrowingContinuation<Void> { continuation in
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
                 PHPhotoLibrary.shared().performChanges {
                     PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: clip.url)
                 } completionHandler: { success, error in
@@ -422,7 +422,7 @@ final class CameraService: NSObject, ObservableObject {
     }
 
     private func configureCaptureSession() async throws {
-        try await withCheckedThrowingContinuation<Void> { continuation in
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             sessionQueue.async { [weak self] in
                 guard let self else {
                     continuation.resume(throwing: CameraError.configurationFailed)
